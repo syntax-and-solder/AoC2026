@@ -2,7 +2,7 @@ import re
 import sys
 import argparse
 from math import floor
-
+from math import sqrt
 from pyparsing import line
 
 FILENAME = "./Input.txt"
@@ -23,11 +23,6 @@ def ProcessInputfile(filename):
 
 
 def FindSquareLocationAndSize(map, point_x, point_y, square_locations):
-    # Placeholder logic to determine square location and size
-    # This function should be implemented based on the specific requirements of the problem
-    # For now, we will just return 1 to indicate a square was found
-    #square_locations.append((point, 1))  # Example: (location, size)
-    radius = 1  # Example radius, replace with actual logic
     count = 0
     while radius + point_x < len(map[0]) and radius + point_y < len(map):
         print(
@@ -43,7 +38,42 @@ def FindSquareLocationAndSize(map, point_x, point_y, square_locations):
 
         radius += 1
 
-    # Done, not let's send back what we found      
+    return count
+
+
+def FindRotatedSquareLocationAndSizeWithRotation(map, point_x, point_y, square_locations):
+    count = 0
+    height = len(map)
+    width = max((len(row) for row in map), default=0)
+    seen_squares = set(square_locations)
+
+    for dy in range(-height + 1, height):
+        for dx in range(-width + 1, width):
+            if dx == 0 and dy == 0:
+                continue
+
+            corners = (
+                (point_x, point_y),
+                (point_x + dx, point_y + dy),
+                (point_x - dy, point_y + dx),
+                (point_x + dx - dy, point_y + dy + dx),
+            )
+            if any(
+                y < 0 or y >= height or x < 0 or x >= len(map[y])
+                for x, y in corners
+            ):
+                continue
+            if not all(map[y][x] == '#' for x, y in corners):
+                continue
+
+            square = tuple(sorted(corners))
+            if square not in seen_squares:
+                radius = sqrt(dx**2 + dy**2)
+                print("Found [] at ({x}, {y}) of length {radius}".format(x=point_x, y=point_y, radius=radius))
+                square_locations.append(square)
+                seen_squares.add(square)
+                count += 1
+
     return count
 
 
@@ -57,7 +87,8 @@ def CountSquarePoints(map_2d):
             if point == '#':
                 # Add logic to determine square location and size
                 print("Found # at ({x}, {y})".format(x=x, y=y))
-                square_count += FindSquareLocationAndSize(map_2d, x, y, square_locations)
+                square_count += FindRotatedSquareLocationAndSizeWithRotation(map_2d, x, y, square_locations)
+                ### square_count += FindSquareLocationAndSize(map_2d, x, y, square_locations)
 
     return square_count, square_locations
 
