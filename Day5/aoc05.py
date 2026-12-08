@@ -144,6 +144,35 @@ def GenerateNumbers(buttons):
     
     return total
 
+def GenerateFourDigitNumbersInfinitePresses(buttons):
+    values = set()
+    visited = set()
+    pending = ["0"]
+
+    while pending:
+        current_number_str = pending.pop()
+        current_number = int(current_number_str)
+        if current_number > 9999:
+            continue
+        if len(current_number_str) > 4:
+            current_number_str = str(current_number)
+
+        if current_number_str in visited:
+            continue
+        visited.add(current_number_str)
+        values.add(current_number)
+
+        for button in buttons:
+            next_number_str = ApplyOperator(current_number_str, button) or "0"
+
+            if not next_number_str.isdigit():
+                continue
+            number = int(next_number_str)
+            if number <= 9999:
+                pending.append(next_number_str)
+
+    print(f"Values: {sorted(values)}")
+    return sum(values)
 
 
 def main():
@@ -155,7 +184,7 @@ def main():
     print(operators)
 
 
-    count = GenerateNumbers(operators)
+    count = GenerateFourDigitNumbersInfinitePresses(operators)
 
     print(f"Total count of numbers : {count}")
 
