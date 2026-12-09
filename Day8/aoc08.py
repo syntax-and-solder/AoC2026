@@ -1,5 +1,7 @@
 import argparse
+from math import isqrt
 
+PASSWORD_START = 100000000000000
 
 def ProcessInputfile(filename):
     parameters = {}
@@ -32,6 +34,28 @@ def ProcessInputfile(filename):
     return parameters["seed"], password_start, password_length
 
 
+def FindExtensionStep(seed_length, index):
+    completed_steps = index - seed_length
+    step = (isqrt(8 * completed_steps + 1) - 1) // 2 + 1
+    previous_length = seed_length + step * (step - 1) // 2
+    return step, previous_length
+
+
+def GetCharacterAt(seed, index):
+    while index >= len(seed):
+        step, previous_length = FindExtensionStep(len(seed), index)
+        appended_index = index - previous_length
+        if not 0 <= appended_index < step:
+            raise ValueError(f"Could not map position {index + 1} to an extension step.")
+        if 2 * step - 1 > previous_length:
+            raise ValueError(
+                f"Step {step} needs {step} letters starting at position "
+                f"{step}, but the string has only {previous_length} letters."
+            )
+        index = 2 * step - 2 - appended_index
+    return seed[index]
+
+
 def GeneratePassword(seed, password_start, password_length):
     if not seed:
         raise ValueError("Seed must not be empty.")
@@ -41,7 +65,7 @@ def GeneratePassword(seed, password_start, password_length):
         raise ValueError("Password length must be at least 1.")
 
     characters = list(seed)
-    password_end = password_start + password_length - 1
+    password_end =  password_start + password_length - 1
     step = 1
     while len(characters) < password_end:
         start = step - 1
@@ -56,6 +80,12 @@ def GeneratePassword(seed, password_start, password_length):
 
     return "".join(characters[password_start - 1 : password_end])
 
+def ReverseGeneratePassword(seed, password_start, password_length):
+    start_index = PASSWORD_START + password_start - 1
+    return "".join(
+        GetCharacterAt(seed, start_index + offset)
+        for offset in range(password_length)
+    )
 
 def main():
     parser = argparse.ArgumentParser(
@@ -65,7 +95,8 @@ def main():
     args = parser.parse_args()
 
     seed, password_start, password_length = ProcessInputfile(args.filename)
-    password = GeneratePassword(seed, password_start, password_length)
+    #password = GeneratePassword(seed, password_start, password_length)
+    password = ReverseGeneratePassword(seed, password_start, password_length)
     print(password)
 
 
