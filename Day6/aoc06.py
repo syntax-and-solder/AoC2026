@@ -21,6 +21,25 @@ def ProcessInputfile(filename):
     return graph
 
 
+def ProcessAnchorFile(filename):
+    target_positions = {}
+    with open(filename, "r") as input_file:
+        for raw_line in input_file:
+            line = raw_line.strip()
+            if not line:
+                continue
+
+            light, coordinates = line.split("=", 1)
+            x, y = coordinates.split(",", 1)
+            if light in target_positions:
+                raise ValueError(f"Duplicate anchor light ID: {light}")
+            target_positions[light] = (int(x), int(y))
+
+    if set(target_positions) != {"1", "2", "3"}:
+        raise ValueError("The anchor file must define lights 1, 2, and 3.")
+    return target_positions
+
+
 def GetDistances(graph, start):
     distances = {start: 0}
     pending = deque([start])
@@ -40,8 +59,6 @@ def GenerateMap(graph):
     grid_size = isqrt(len(graph))
     if grid_size * grid_size != len(graph):
         raise ValueError("The number of lights does not form a square grid.")
-    if grid_size % 2 == 0:
-        raise ValueError("An even-sized grid has no single center light.")
 
     corners = [light for light, neighbors in graph.items() if len(neighbors) == 2]
     if len(corners) != 4:
@@ -101,22 +118,85 @@ def GenerateMap(graph):
     return light_map
 
 
+def OrientMap(light_map, target_positions):
+    local_positions = {
+        light: (x, y)
+        for y, row in enumerate(light_map)
+        for x, light in enumerate(row)
+    }
+    if any(light not in local_positions for light in target_positions):
+        raise ValueError("The map is missing one or more orientation lights.")
+
+    transforms = (
+        lambda x, y: (x, y),
+        lambda x, y: (-x, y),
+        lambda x, y: (x, -y),
+        lambda x, y: (-x, -y),
+        lambda x, y: (y, x),
+        lambda x, y: (-y, x),
+        lambda x, y: (y, -x),
+        lambda x, y: (-y, -x),
+    )
+
+    for transform in transforms:
+        transformed_anchors = {
+            light: transform(*local_positions[light])
+            for light in target_positions
+        }
+        anchor_x, anchor_y = transformed_anchors["1"]
+        offset_x = target_positions["1"][0] - anchor_x
+        offset_y = target_positions["1"][1] - anchor_y
+        if all(
+            (
+                transformed_anchors[light][0] + offset_x,
+                transformed_anchors[light][1] + offset_y,
+            ) == target
+            for light, target in target_positions.items()
+        ):
+            return {
+                light: (
+                    transform(x, y)[0] + offset_x,
+                    transform(x, y)[1] + offset_y,
+                )
+                for light, (x, y) in local_positions.items()
+            }
+
+    raise ValueError("The three orientation lights do not fit the reconstructed grid.")
+
+
+def PrintMap(light_positions):
+    by_position = {position: light for light, position in light_positions.items()}
+    min_x = min(x for x, _ in by_position)
+    max_x = max(x for x, _ in by_position)
+    min_y = min(y for _, y in by_position)
+    max_y = max(y for _, y in by_position)
+    cell_width = max(len(light) for light in by_position.values())
+
+    for y in range(max_y, min_y - 1, -1):
+        print(
+            " ".join(
+                by_position.get((x, y), ".").rjust(cell_width)
+                for x in range(min_x, max_x + 1)
+            )
+        )
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Reconstruct the light grid from its wire connections."
     )
     parser.add_argument("filename", help="Instruction manual to parse")
+    parser.add_argument("anchor_file", help="Coordinates for lights 1, 2, and 3")
     args = parser.parse_args()
 
     graph = ProcessInputfile(args.filename)
     light_map = GenerateMap(graph)
-    cell_width = max(len(light) for row in light_map for light in row)
-
-    for row in light_map:
-        print(" ".join(light.rjust(cell_width) for light in row))
-
-    center_light = light_map[len(light_map) // 2][len(light_map) // 2]
-    print(f"Center light ID: {center_light}")
+    target_positions = ProcessAnchorFile(args.anchor_file)
+    light_positions = OrientMap(light_map, target_positions)
+    PrintMap(light_positions)
+    if "2026"  in light_positions:
+        #raise ValueError("The map does not contain light 2026.")
+        print(f"Light 2026 coordinates: {light_positions['2026']}")
 
 
 if __name__ == "__main__":
